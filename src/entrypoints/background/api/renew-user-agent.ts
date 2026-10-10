@@ -72,11 +72,25 @@ export default async function renewUserAgent(
   }
 
   const [latest] = await latestVersions.get()
-  const generated = generatedUserAgent(settings, hostOS, latest)
+  const generated = generatedUserAgent(settings, hostOS, withHostVersions(latest))
 
   await current.update(generated)
 
   return Object.freeze({ source: 'generator', previous, new: generated })
+}
+
+/**
+ * The host browser is never older than the latest release, so its own version is the lower bound for the fetched
+ * (and probably outdated, if the fetching fails) versions. The background script user-agent is never spoofed.
+ */
+const withHostVersions = (latest?: ReadonlyVersionsState): ReadonlyVersionsState => {
+  const hostMajor = (re: RegExp): number => Number(navigator.userAgent.match(re)?.[1]) || 0
+
+  return {
+    ...latest,
+    firefox: Math.max(latest?.firefox ?? 0, hostMajor(/Firefox\/(\d+)/)) || undefined,
+    chrome: Math.max(latest?.chrome ?? 0, hostMajor(/Chrome\/(\d+)/)) || undefined,
+  }
 }
 
 const customUserAgent = (settings: ReadonlySettingsState): ReadonlyUserAgentState | undefined => {

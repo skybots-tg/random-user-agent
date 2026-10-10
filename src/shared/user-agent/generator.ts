@@ -69,31 +69,29 @@ const generators: {
     },
   },
 
-  /** @link https://www.whatismybrowser.com/guides/the-latest-user-agent/firefox */
+  /**
+   * Desktop Firefox freezes most of the user-agent parts, so any other value is a sign of spoofing for the anti-bot
+   * systems: the Gecko token is always "20100101", macOS is always "10.15", Windows is always "10.0; Win64; x64"
+   * (Windows 7/8 are not supported since Firefox 116), and there are no locales or build suffixes.
+   *
+   * @link https://www.whatismybrowser.com/guides/the-latest-user-agent/firefox
+   * @link https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/User-Agent/Firefox
+   */
   firefox: {
-    linux: ({ firefoxVersion, localeName }) => {
+    linux: ({ firefoxVersion }) => {
       return new RandExp(
-        /Mozilla\/5\.0 \((|||||||Wayland like )X11; (||(U|U|U|U|U|Ubuntu|Ubuntu|Ubuntu|Debian|Debian|Fedora|FreeBSD); )Linux(| (x86_64|x86_64|x86_64|x86_64|i686));(|| __LOCALE__;) rv:__FF_VERSION__\) Gecko\/20(16|17|21|22|22)[012][1-9][01][1490] Firefox\/__FF_VERSION__/
+        /Mozilla\/5\.0 \(X11; (|Ubuntu; )Linux x86_64; rv:__FF_VERSION__\) Gecko\/20100101 Firefox\/__FF_VERSION__/
       )
         .gen()
         .replace(/__FF_VERSION__/g, firefoxVersion)
-        .replace(/__LOCALE__/g, localeName)
     },
 
     mac: ({ firefoxVersion }) => {
-      return new RandExp(
-        /Mozilla\/5\.0 \(Macintosh; Intel Mac OS X 1(([01](|[._](0|1|2|3|4|5|6|7|10|11|12|13|14)))|([2-4](|\.[0-6]))|(4(|\.[0-6]))); rv:__FF_VERSION__\) Gecko\/20[01][01]0101 Firefox\/__FF_VERSION__/
-      )
-        .gen()
-        .replace(/__FF_VERSION__/g, firefoxVersion)
+      return `Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:${firefoxVersion}) Gecko/20100101 Firefox/${firefoxVersion}`
     },
 
     windows: ({ firefoxVersion }) => {
-      return new RandExp(
-        /Mozilla\/5\.0 \(Windows NT ((6\.(1|1|1|2|3))|10\.0|10\.0|10\.0|10\.0|10\.0|10\.0); (Win64|Win64|Win64|WOW64); x64; rv:__FF_VERSION__\) Gecko\/20100101 Firefox\/__FF_VERSION__(||\/[a-zA-Z0-9]{9,16}(-\d{2}|))/
-      )
-        .gen()
-        .replace(/__FF_VERSION__/g, firefoxVersion)
+      return `Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:${firefoxVersion}) Gecko/20100101 Firefox/${firefoxVersion}`
     },
 
     android: ({ firefoxVersion, mobileVendor }) => {

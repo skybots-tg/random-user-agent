@@ -16,7 +16,7 @@ describe('version', () => {
       const [major, full] = firefox()
 
       expect(major).toBeGreaterThanOrEqual(121)
-      expect(full).toMatch(/^\d{2,3}\.0/)
+      expect(full).toBe(`${major}.0`)
     }
   })
 

@@ -107,13 +107,15 @@ export default class {
       | 'firefox_android'
       | 'opera_android',
   >(browser: T): Promise<Array<MDNReleaseRecord> | null> {
-    // the filename is the same as the browser name (e.g. "chrome.json") in current major version (v5) of the MDN data:
-    // https://cdn.jsdelivr.net/gh/mdn/browser-compat-data@5/browsers/ - list of all available files
+    // the filename is the same as the browser name (e.g. "chrome.json") in the latest release of the MDN data. the
+    // version is not pinned: the "@5" path stopped responding after the v6+ releases, and the stale versions stayed
+    // in the storage forever (Firefox 136 was generated while the real one was 157):
+    // https://cdn.jsdelivr.net/gh/mdn/browser-compat-data/browsers/ - list of all available files
     // https://github.com/mdn/browser-compat-data/tree/main/browsers - GitHub repository
     //
     // about the caching on the jsdelivr side - the data is cached for 7 days:
     // https://www.jsdelivr.com/documentation#id-caching
-    const resp = await fetch(`https://cdn.jsdelivr.net/gh/mdn/browser-compat-data@5/browsers/${browser}.json`)
+    const resp = await fetch(`https://cdn.jsdelivr.net/gh/mdn/browser-compat-data/browsers/${browser}.json`)
     if (resp.ok) {
       const releases = (await resp.json())?.browsers[browser]?.releases
       if (releases) {
