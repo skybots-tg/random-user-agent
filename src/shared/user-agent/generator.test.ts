@@ -105,7 +105,7 @@ describe('generate', () => {
         expect(result.userAgent).toMatch(generalUserAgentRe)
         expect(result.userAgent).contains('X11')
         expect(result.userAgent).contains('Linux')
-        expect(result.userAgent).contains('Gecko/')
+        expect(result.userAgent).contains('Gecko/20100101')
         expect(result.userAgent).contains('Firefox/')
       })
 
@@ -129,7 +129,7 @@ describe('generate', () => {
         expect(result.userAgent).toMatch(generalUserAgentRe)
         expect(result.userAgent).contains('Macintosh')
         expect(result.userAgent).contains('Intel Mac OS X')
-        expect(result.userAgent).contains('Gecko/')
+        expect(result.userAgent).contains('Gecko/20100101')
         expect(result.userAgent).contains('Firefox/')
       })
 
@@ -154,7 +154,8 @@ describe('generate', () => {
         expect(result.userAgent).contains('Windows NT')
         expect(result.userAgent).contains('x64')
         expect(result.userAgent).contains('Gecko/')
-        expect(result.userAgent).contains('Firefox/')
+        // desktop Firefox never appends a slash-separated build suffix like Firefox/159.0/abcdefgh
+        expect(result.userAgent).toMatch(/ Firefox\/[\d.]+$/)
       })
 
       test('specific', () => {
@@ -201,9 +202,10 @@ describe('generate', () => {
 
         expect(result.userAgent).toMatch(generalUserAgentRe)
         expect(result.userAgent).contains('iPhone')
-        expect(result.userAgent).contains('Safari/')
+        expect(result.userAgent).contains('Safari/604.1')
         expect(result.userAgent).contains('Mobile/')
-        expect(result.userAgent).contains('AppleWebKit/')
+        // this token has been constant for Safari since 2018
+        expect(result.userAgent).contains('AppleWebKit/605.1.15 ')
       })
 
       test('specific', () => {
@@ -214,9 +216,10 @@ describe('generate', () => {
         expect(result.version.underHood).toBeUndefined()
         expect(result.userAgent).toMatch(generalUserAgentRe)
         expect(result.userAgent).contains('iPhone')
-        expect(result.userAgent).contains('Safari/')
+        expect(result.userAgent).contains('Version/1.2.3')
+        expect(result.userAgent).contains('Safari/604.1')
         expect(result.userAgent).contains('Mobile/')
-        expect(result.userAgent).contains('AppleWebKit/')
+        expect(result.userAgent).contains('AppleWebKit/605.1.15 ')
       })
     })
 
@@ -226,8 +229,9 @@ describe('generate', () => {
 
         expect(result.userAgent).toMatch(generalUserAgentRe)
         expect(result.userAgent).contains('Macintosh')
-        expect(result.userAgent).contains('Safari/')
-        expect(result.userAgent).contains('AppleWebKit/')
+        expect(result.userAgent).contains('Safari/605.1.15')
+        // this token has been constant for Safari since 2018
+        expect(result.userAgent).contains('AppleWebKit/605.1.15 ')
       })
 
       test('specific', () => {
@@ -238,8 +242,9 @@ describe('generate', () => {
         expect(result.version.underHood).toBeUndefined()
         expect(result.userAgent).toMatch(generalUserAgentRe)
         expect(result.userAgent).contains('Macintosh')
-        expect(result.userAgent).contains('Safari/')
-        expect(result.userAgent).contains('AppleWebKit/')
+        expect(result.userAgent).contains('Version/1.2.3')
+        expect(result.userAgent).contains('Safari/605.1.15')
+        expect(result.userAgent).contains('AppleWebKit/605.1.15 ')
       })
     })
 

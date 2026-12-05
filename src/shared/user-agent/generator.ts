@@ -73,7 +73,7 @@ const generators: {
   firefox: {
     linux: ({ firefoxVersion, localeName }) => {
       return new RandExp(
-        /Mozilla\/5\.0 \((|||||||Wayland like )X11; (||(U|U|U|U|U|Ubuntu|Ubuntu|Ubuntu|Debian|Debian|Fedora|FreeBSD); )Linux(| (x86_64|x86_64|x86_64|x86_64|i686));(|| __LOCALE__;) rv:__FF_VERSION__\) Gecko\/20(16|17|21|22|22)[012][1-9][01][1490] Firefox\/__FF_VERSION__/
+        /Mozilla\/5\.0 \((|||||||Wayland like )X11; (||(U|U|U|U|U|Ubuntu|Ubuntu|Ubuntu|Debian|Debian|Fedora|FreeBSD); )Linux(| (x86_64|x86_64|x86_64|x86_64|i686));(|| __LOCALE__;) rv:__FF_VERSION__\) Gecko\/20100101 Firefox\/__FF_VERSION__/
       )
         .gen()
         .replace(/__FF_VERSION__/g, firefoxVersion)
@@ -82,7 +82,7 @@ const generators: {
 
     mac: ({ firefoxVersion }) => {
       return new RandExp(
-        /Mozilla\/5\.0 \(Macintosh; Intel Mac OS X 1(([01](|[._](0|1|2|3|4|5|6|7|10|11|12|13|14)))|([2-4](|\.[0-6]))|(4(|\.[0-6]))); rv:__FF_VERSION__\) Gecko\/20[01][01]0101 Firefox\/__FF_VERSION__/
+        /Mozilla\/5\.0 \(Macintosh; Intel Mac OS X 1(([01](|[._](0|1|2|3|4|5|6|7|10|11|12|13|14)))|([2-4](|\.[0-6]))|(4(|\.[0-6]))); rv:__FF_VERSION__\) Gecko\/20100101 Firefox\/__FF_VERSION__/
       )
         .gen()
         .replace(/__FF_VERSION__/g, firefoxVersion)
@@ -90,7 +90,7 @@ const generators: {
 
     windows: ({ firefoxVersion }) => {
       return new RandExp(
-        /Mozilla\/5\.0 \(Windows NT ((6\.(1|1|1|2|3))|10\.0|10\.0|10\.0|10\.0|10\.0|10\.0); (Win64|Win64|Win64|WOW64); x64; rv:__FF_VERSION__\) Gecko\/20100101 Firefox\/__FF_VERSION__(||\/[a-zA-Z0-9]{9,16}(-\d{2}|))/
+        /Mozilla\/5\.0 \(Windows NT ((6\.(1|1|1|2|3))|10\.0|10\.0|10\.0|10\.0|10\.0|10\.0); (Win64|Win64|Win64|WOW64); x64; rv:__FF_VERSION__\) Gecko\/20100101 Firefox\/__FF_VERSION__/
       )
         .gen()
         .replace(/__FF_VERSION__/g, firefoxVersion)
@@ -110,7 +110,7 @@ const generators: {
   safari: {
     iphone: ({ safariVersion }) => {
       return new RandExp(
-        /Mozilla\/5\.0 \(iPhone; CPU iPhone OS 1[67](|_[0-5])(|_[0-5]) like Mac OS X\) AppleWebKit\/605\.1\.15 \(KHTML, like Gecko\) Version\/1(5|6|7|7|7)\.[0-7](|\.[1-9][0-7]) Mobile\/[A-Z0-9]{6} Safari\/__SAFARI_VERSION__/
+        /Mozilla\/5\.0 \(iPhone; CPU iPhone OS (18|26)(|_[0-9])(|_[0-9]) like Mac OS X\) AppleWebKit\/605\.1\.15 \(KHTML, like Gecko\) Version\/__SAFARI_VERSION__ Mobile\/[A-Z0-9]{6} Safari\/604\.1/
       )
         .gen()
         .replace(/__SAFARI_VERSION__/g, safariVersion)
@@ -118,7 +118,7 @@ const generators: {
 
     mac: ({ safariVersion }) => {
       return new RandExp(
-        /Mozilla\/5\.0 \(Macintosh; Intel Mac OS X 1(([01](|[._](0|1|2|3|4|5|6|7|10|11|12|13|14)))|([2-4](|\.[0-6]))|(4(|\.[0-6])))\) AppleWebKit\/__SAFARI_VERSION__ \(KHTML, like Gecko\) Version\/1(5|6|7|7|7)\.[0-7](|\.[1-9][0-7]) Safari\/__SAFARI_VERSION__/
+        /Mozilla\/5\.0 \(Macintosh; Intel Mac OS X 1(([01](|[._](0|1|2|3|4|5|6|7|10|11|12|13|14)))|([2-4](|\.[0-6]))|(4(|\.[0-6])))\) AppleWebKit\/605\.1\.15 \(KHTML, like Gecko\) Version\/__SAFARI_VERSION__ Safari\/605\.1\.15/
       )
         .gen()
         .replace(/__SAFARI_VERSION__/g, safariVersion)

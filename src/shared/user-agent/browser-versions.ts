@@ -39,7 +39,9 @@ export const firefox = (maxMajor?: number, majorDelta: number = 2): [major: numb
 
   const major = fromRange(variants.major.min, variants.major.max)
 
-  return [major, `${major}.0${Math.random() < 0.3 ? 'esr' : ''}`]
+  // ESR builds have their own version line (e.g. 140.x), so the "latest stable" major must never be
+  // advertised as an ESR build - that combination does not exist in the wild.
+  return [major, `${major}.0`]
 }
 
 /** @link https://en.wikipedia.org/wiki/Opera_version_history */
@@ -63,11 +65,12 @@ export const opera = (maxMajor?: number, majorDelta: number = 2): [major: number
   ]
 }
 
+/** Safari marketing versions (not the WebKit engine build, e.g. 26.1 - not 625.35). */
 export const safari = (maxMajor?: number, majorDelta: number = 2): [major: number, full: string] => {
   const variants = {
-    major: { min: 614, max: 632 }, // 👈 periodically we should update those values
-    minor: { min: 1, max: 36 }, // 👈 same here
-    patch: { min: 1, max: 15 }, // 👈 and here
+    major: { min: 26, max: 26 }, // 👈 periodically we should update those values
+    minor: { min: 0, max: 2 }, // 👈 same here
+    patch: { min: 0, max: 9 }, // 👈 and here
   }
 
   if (maxMajor) {

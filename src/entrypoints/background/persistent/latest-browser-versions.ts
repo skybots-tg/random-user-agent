@@ -15,10 +15,11 @@ type State = {
 export type ReadonlyVersionsState = DeepReadonly<State['versions']>
 
 type MDNReleaseRecord = Readonly<{
+  version?: string // release key, e.g. "26.1" (that is the browser version itself)
   release_date?: string // YYYY-MM-DD, e.g. "2012-11-20", n/a for planned (beta) releases
   status: 'retired' | 'current' | 'beta' | 'nightly' | 'planned'
   release_notes?: string // URL, e.g. "https://blogs.opera.com/desktop/2023/06/opera-100-0-4815-30-stable-update/"
-  engine_version?: string // e.g. "614.4.6" or "84"
+  engine_version?: string // e.g. "614.4.6" or "84" (for Safari this is the WebKit build, not the browser version)
 }>
 
 export default class {
@@ -76,7 +77,8 @@ export default class {
         chrome: this.extractMajor(chrome?.engine_version) ?? current?.versions?.chrome,
         firefox: this.extractMajor(firefox?.engine_version) ?? current?.versions?.firefox,
         opera: this.extractMajor(operaVersionFromReleaseNotes(opera?.release_notes)) ?? current?.versions?.opera,
-        safari: this.extractMajor(safari?.engine_version) ?? current?.versions?.safari,
+        // Safari's `engine_version` is the WebKit build (e.g. 625.35), not the Safari version (e.g. 26.1)
+        safari: this.extractMajor(safari?.version) ?? current?.versions?.safari,
         edge: this.extractMajor(edge?.engine_version) ?? current?.versions?.edge,
       },
       updatedAt: Date.now(),
@@ -117,7 +119,11 @@ export default class {
     if (resp.ok) {
       const releases = (await resp.json())?.browsers[browser]?.releases
       if (releases) {
-        return Object.values(releases)
+        // keep the release key (it is the browser version, e.g. "26.1") next to the record
+        return Object.entries(releases).map(([version, record]) => ({
+          ...(record as MDNReleaseRecord),
+          version,
+        }))
       }
     }
 

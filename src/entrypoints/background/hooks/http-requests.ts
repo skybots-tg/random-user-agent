@@ -23,25 +23,123 @@ enum HeaderOperation {
 
 // Note: the rule IDs must be unique, and do not change them after the extension is published.
 // The rule IDs are used to remove the existing rules before adding new ones.
-const RuleIDs: { readonly [_ in 'ReplaceUserAgent' | 'ReplaceClientHints' | 'ProvidePayload']: number } = {
+const RuleIDs: {
+  readonly [_ in 'ReplaceUserAgent' | 'ReplaceClientHints' | 'ProvidePayload' | 'ReplaceAccept']: number
+} = {
   ReplaceUserAgent: 1,
   ReplaceClientHints: 2,
   ProvidePayload: 3,
+  ReplaceAccept: 4,
 }
 
 enum HeaderNames {
   USER_AGENT = 'User-Agent',
+  ACCEPT = 'Accept',
+  ACCEPT_LANGUAGE = 'Accept-Language',
   CLIENT_HINT_FULL_VERSION = 'Sec-CH-UA-Full-Version', // deprecated, https://mzl.la/3g1NzEI
   CLIENT_HINT_PLATFORM_VERSION = 'Sec-CH-UA-Platform-Version', // https://mzl.la/3yyNXAY
   CLIENT_HINT_BRAND_MAJOR = 'Sec-CH-UA', // https://mzl.la/3EaQyoi
   CLIENT_HINT_BRAND_FULL = 'Sec-CH-UA-Full-Version-List', // https://mzl.la/3C3x5TT
   CLIENT_HINT_PLATFORM = 'Sec-CH-UA-Platform', // https://mzl.la/3EbrbTj
   CLIENT_HINT_MOBILE = 'Sec-CH-UA-Mobile', // https://mzl.la/3SYTA3f
+  CLIENT_HINT_ARCH = 'Sec-CH-UA-Arch',
+  CLIENT_HINT_BITNESS = 'Sec-CH-UA-Bitness',
+  CLIENT_HINT_MODEL = 'Sec-CH-UA-Model',
+  CLIENT_HINT_WOW64 = 'Sec-CH-UA-WoW64',
   SERVER_TIMING = 'server-timing', // https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Server-Timing
 }
 
 // the following domains are always excluded from the rules
 const alwaysExcludedFor: ReadonlyArray<string> = ['challenges.cloudflare.com'].map(canonizeDomain)
+
+/** The spoofed UI language. Firefox for Linux puts the locale into its User-Agent, so keep both in sync. */
+const languageFor = (ua: ReadonlyUserAgentState): string => {
+  if (ua.browser === 'firefox') {
+    const match = ua.userAgent.match(/;\s*([a-z]{2}-[A-Z]{2});\s*rv:/)
+
+    if (match) {
+      return match[1]
+    }
+  }
+
+  return 'en-US'
+}
+
+/** Languages advertised through `navigator.languages` and the `Accept-Language` header. */
+const languagesFor = (ua: ReadonlyUserAgentState): ReadonlyArray<string> => {
+  const language = languageFor(ua)
+
+  // Blink appends the language-only fallback (en-US -> en); Gecko and WebKit send only the preference itself
+  if (ua.browser === 'chrome' || ua.browser === 'opera' || ua.browser === 'edge') {
+    const base = language.split('-')[0]
+
+    return base !== language ? [language, base] : [language]
+  }
+
+  return [language]
+}
+
+/** Firefox and Safari send a single preferred language, which also avoids invented q-values. */
+const acceptLanguageFor = (ua: ReadonlyUserAgentState): string => {
+  const languages = languagesFor(ua)
+
+  return languages.length > 1 ? `${languages[0]},${languages[1]};q=0.9` : languages[0]
+}
+
+/** `Accept` must match the spoofed engine, otherwise it gives the real browser away. */
+const acceptFor = (ua: ReadonlyUserAgentState): string => {
+  switch (ua.browser) {
+    case 'firefox':
+      return 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8'
+
+    case 'safari':
+      return 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+
+    default:
+      return 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7'
+  }
+}
+
+/** `Sec-CH-UA-Platform-Version` must not contradict the version in the spoofed User-Agent. */
+const platformVersionFor = (ua: ReadonlyUserAgentState): string => {
+  const twoOrThree = (value: string): string => {
+    const parts = value.split('.')
+
+    while (parts.length < 3) {
+      parts.push('0')
+    }
+
+    return parts.slice(0, 3).join('.')
+  }
+
+  switch (ua.os) {
+    case 'windows':
+      return '10.0.0'
+
+    case 'macOS': {
+      const match = ua.userAgent.match(/Mac OS X (\d+)[._](\d+)/)
+
+      return match ? `${match[1]}.${match[2]}.0` : '14.0.0'
+    }
+
+    case 'android': {
+      const match = ua.userAgent.match(/Android (\d+(?:\.\d+){0,2})/)
+
+      return match ? twoOrThree(match[1]) : '14.0.0'
+    }
+
+    case 'iOS': {
+      const match = ua.userAgent.match(/CPU iPhone OS (\d+)(?:_(\d+))?/)
+
+      return match ? `${match[1]}.${match[2] ?? '0'}.0` : '18.0.0'
+    }
+
+    case 'linux':
+      return '6.5.0'
+  }
+
+  return ''
+}
 
 /**
  * Enables the request headers modification.
@@ -150,8 +248,55 @@ export async function setRequestHeaders(
       full: brandsWithFull,
     },
     platform: setPlatform,
+    platformVersion: platformVersionFor(ua),
     isMobile: setIsMobile,
+    languages: languagesFor(ua),
   }
+
+  /**
+   * Firefox and Safari do not support client hints at all, so *every* `Sec-CH-UA-*` header must be
+   * removed. Setting only some of them (e.g. `Sec-CH-UA-Platform`) is worse than doing nothing,
+   * because it creates a combination no real browser sends.
+   */
+  const clientHintHeaders: Array<chrome.declarativeNetRequest.ModifyHeaderInfo> =
+    brandsWithMajor.length > 0
+      ? [
+          {
+            operation: HeaderOperation.SET,
+            header: HeaderNames.CLIENT_HINT_BRAND_MAJOR,
+            value: brandsWithMajor.map((b) => `"${b.brand}";v="${b.version}"`).join(', '),
+          },
+          {
+            operation: HeaderOperation.SET,
+            header: HeaderNames.CLIENT_HINT_BRAND_FULL,
+            value: brandsWithFull.map((b) => `"${b.brand}";v="${b.version}"`).join(', '),
+          },
+          {
+            operation: HeaderOperation.SET,
+            header: HeaderNames.CLIENT_HINT_PLATFORM,
+            value: `"${setPlatform}"`,
+          },
+          {
+            operation: HeaderOperation.SET,
+            header: HeaderNames.CLIENT_HINT_MOBILE,
+            value: setIsMobile ? '?1' : '?0',
+          },
+        ]
+      : [
+          { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_BRAND_MAJOR },
+          { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_BRAND_FULL },
+          { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_PLATFORM },
+          { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_MOBILE },
+        ]
+
+  clientHintHeaders.push(
+    { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_FULL_VERSION },
+    { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_PLATFORM_VERSION },
+    { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_ARCH },
+    { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_BITNESS },
+    { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_MODEL },
+    { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_WOW64 }
+  )
 
   const rules: Array<chrome.declarativeNetRequest.Rule> = [
     {
@@ -164,42 +309,35 @@ export async function setRequestHeaders(
             header: HeaderNames.USER_AGENT,
             value: ua.userAgent,
           },
+          {
+            operation: HeaderOperation.SET,
+            header: HeaderNames.ACCEPT_LANGUAGE,
+            value: acceptLanguageFor(ua),
+          },
         ],
       },
       condition,
     },
     {
-      id: RuleIDs.ReplaceClientHints,
+      // `Accept` describes the requested document, so it must not be applied to images, scripts, etc.
+      id: RuleIDs.ReplaceAccept,
       action: {
         type: RuleActionType.MODIFY_HEADERS,
         requestHeaders: [
-          brandsWithMajor.length
-            ? {
-                operation: HeaderOperation.SET,
-                header: HeaderNames.CLIENT_HINT_BRAND_MAJOR,
-                value: brandsWithMajor.map((b) => `"${b.brand}";v="${b.version}"`).join(', '),
-              }
-            : { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_BRAND_MAJOR },
-          brandsWithFull.length
-            ? {
-                operation: HeaderOperation.SET,
-                header: HeaderNames.CLIENT_HINT_BRAND_FULL,
-                value: brandsWithFull.map((b) => `"${b.brand}";v="${b.version}"`).join(', '),
-              }
-            : { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_BRAND_FULL },
           {
             operation: HeaderOperation.SET,
-            header: HeaderNames.CLIENT_HINT_PLATFORM,
-            value: `"${setPlatform}"`,
+            header: HeaderNames.ACCEPT,
+            value: acceptFor(ua),
           },
-          {
-            operation: HeaderOperation.SET,
-            header: HeaderNames.CLIENT_HINT_MOBILE,
-            value: setIsMobile ? '?1' : '?0',
-          },
-          { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_FULL_VERSION },
-          { operation: HeaderOperation.REMOVE, header: HeaderNames.CLIENT_HINT_PLATFORM_VERSION },
         ],
+      },
+      condition: { ...condition, resourceTypes: ['main_frame', 'sub_frame'] },
+    },
+    {
+      id: RuleIDs.ReplaceClientHints,
+      action: {
+        type: RuleActionType.MODIFY_HEADERS,
+        requestHeaders: clientHintHeaders,
       },
       condition,
     },

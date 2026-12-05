@@ -9,5 +9,8 @@ export type ContentScriptPayload<TBrand = { readonly brand: string; readonly ver
     full: Array<TBrand>
   }
   platform: 'Windows' | 'Linux' | 'macOS' | 'iOS' | 'Android' | 'Unknown'
+  platformVersion: string
   isMobile: boolean
+  /** Spoofed `navigator.languages` value (the first item is also used for `navigator.language`). */
+  languages: ReadonlyArray<string>
 }>

@@ -16,7 +16,7 @@ describe('version', () => {
       const [major, full] = firefox()
 
       expect(major).toBeGreaterThanOrEqual(121)
-      expect(full).toMatch(/^\d{2,3}\.0/)
+      expect(full).toMatch(/^\d{2,3}\.0$/) // e.g. "157.0", never "157.0esr"
     }
   })
 
@@ -33,8 +33,9 @@ describe('version', () => {
     for (let i = 0; i < 300; i++) {
       const [major, full] = safari()
 
-      expect(major).toBeGreaterThanOrEqual(614)
-      expect(full).toMatch(/^\d{3}\.\d{1,2}(\.\d{1,2}|)$/)
+      // Safari is versioned by its marketing version (18.x, 26.x), not by the WebKit build (605.x/625.x)
+      expect(major).toBeGreaterThanOrEqual(18)
+      expect(full).toMatch(/^\d{2}\.\d{1,2}(\.\d{1,2}|)$/)
     }
   })
 

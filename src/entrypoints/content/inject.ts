@@ -90,6 +90,35 @@ import type { DeepWriteable } from '~/types'
     }
   }
 
+  /**
+   * Removes an (inherited) object property.
+   *
+   * Defining a property as `undefined` is not the same as not having it at all - `'oscpu' in navigator`
+   * would still be `true`, which is a fingerprint on its own.
+   */
+  const removeProperty = <T>(t: T, prop: keyof T | 'oscpu' | 'userAgentData'): void => {
+    try {
+      let target: object | null = t as object
+
+      while (target !== null) {
+        const descriptor = Object.getOwnPropertyDescriptor(target, prop)
+
+        if (descriptor) {
+          if (descriptor.configurable) {
+            delete (target as Record<PropertyKey, unknown>)[prop as PropertyKey]
+          }
+
+          return
+        }
+
+        target = Object.getPrototypeOf(target)
+      }
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    } catch (_) {
+      // do nothing
+    }
+  }
+
   try {
     // first of all, remove the injected script
     findAndRemoveScriptTag()
@@ -165,45 +194,70 @@ import type { DeepWriteable } from '~/types'
         })()
       )
 
+      // to test, execute in the console: `console.log(navigator.language, navigator.languages)`
+      if (payload.languages.length) {
+        overload(n, 'language', payload.languages[0])
+        overload(n, 'languages', [...payload.languages])
+      }
+
       // to test, execute in the console: `console.log(navigator.platform, navigator.oscpu)`
       switch (payload.current.os) {
         case 'windows':
           overload(n, 'platform', 'Win32')
-          overload(n, 'oscpu', payload.current.browser === 'firefox' ? 'Windows NT; Win64; x64' : undefined, {
-            force: true,
-          })
           break
 
         case 'linux':
           overload(n, 'platform', 'Linux x86_64')
-          overload(n, 'oscpu', payload.current.browser === 'firefox' ? 'Linux x86_64' : undefined, { force: true })
           break
 
         case 'android':
-          overload(n, 'platform', 'Linux armv8l')
-          overload(n, 'oscpu', payload.current.browser === 'firefox' ? 'Linux armv8l' : undefined, { force: true })
+          overload(n, 'platform', 'Linux armv81')
           break
 
         case 'macOS':
           overload(n, 'platform', 'MacIntel')
-          overload(n, 'oscpu', payload.current.browser === 'firefox' ? 'Mac OS X' : undefined, { force: true })
           break
 
         case 'iOS':
           overload(n, 'platform', 'iPhone')
-          overload(n, 'oscpu', payload.current.browser === 'firefox' ? 'Mac OS X' : undefined, { force: true })
           break
+      }
 
-        default:
-          overload(n, 'oscpu', undefined, { force: true })
+      // `oscpu` exists in Gecko only. For other engines it must be absent, not just `undefined`.
+      if (payload.current.browser === 'firefox') {
+        overload(
+          n,
+          'oscpu',
+          ((): string | undefined => {
+            switch (payload.current.os) {
+              case 'windows':
+                return 'Windows NT; Win64; x64'
+              case 'linux':
+                return 'Linux x86_64'
+              case 'android':
+                return 'Linux armv81'
+              case 'macOS':
+              case 'iOS':
+                return 'Mac OS X'
+            }
+
+            return undefined
+          })()
+        )
+      } else {
+        removeProperty(n, 'oscpu')
       }
 
       /**
        * @link https://developer.mozilla.org/en-US/docs/Web/API/Navigator/maxTouchPoints
        */
       switch (payload.current.os) {
-        case 'android':
         case 'iOS':
+          // iPhones and iPads report 5 touch points
+          overload(n, 'maxTouchPoints', n.maxTouchPoints || 5)
+          break
+
+        case 'android':
           overload(n, 'maxTouchPoints', n.maxTouchPoints || 10)
           break
       }
@@ -225,7 +279,7 @@ import type { DeepWriteable } from '~/types'
           break
 
         default:
-          overload(n, 'vendor', undefined)
+          removeProperty(n, 'vendor')
       }
 
       /**
@@ -235,8 +289,8 @@ import type { DeepWriteable } from '~/types'
       switch (payload.current.browser) {
         case 'firefox':
         case 'safari':
-          // FireFox and Safari does not support the `userAgentData` property yet
-          overload(n, 'userAgentData', undefined, { force: true })
+          // Firefox and Safari do not support the `userAgentData` property, so it must not exist at all
+          removeProperty(n, 'userAgentData')
           break
 
         default:
@@ -310,21 +364,7 @@ import type { DeepWriteable } from '~/types'
                         mobile: payload.isMobile,
                         model: '',
                         platform: payload.platform,
-                        platformVersion: ((): string => {
-                          switch (payload.platform) {
-                            case 'Windows':
-                              return '10.0.0'
-                            case 'Linux':
-                              return '6.5.0'
-                            case 'Android':
-                              return '13.0.0'
-                            case 'macOS':
-                            case 'iOS':
-                              return '14.2.1'
-                          }
-
-                          return ''
-                        })(),
+                        platformVersion: payload.platformVersion,
                       }
 
                       if ('uaFullVersion' in values) {

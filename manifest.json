@@ -3,7 +3,7 @@
   "$docs": "https://developer.chrome.com/docs/extensions/reference/manifest",
   "manifest_version": 3,
   "version": "0.0.0",
-  "name": "__MSG_manifest_name__",
+  "name": "Random User-Agent (Fixed)",
   "description": "__MSG_manifest_description__",
   "author": "https://github.com/tarampampam",
   "homepage_url": "https://random-user-agent.com/",
