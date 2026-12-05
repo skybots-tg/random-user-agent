@@ -312,7 +312,7 @@ export default function generate(
     case 'safari_iphone': {
       const [major, full] = opt?.version
         ? [extractMajor(opt.version), opt.version]
-        : safariVersion(opt?.maxMajor, opt?.majorDelta)
+        : safariVersion(opt?.maxMajor)
 
       return {
         userAgent: generators.safari.iphone({ safariVersion: full }),
@@ -323,7 +323,7 @@ export default function generate(
     case 'safari_mac': {
       const [major, full] = opt?.version
         ? [extractMajor(opt.version), opt.version]
-        : safariVersion(opt?.maxMajor, opt?.majorDelta)
+        : safariVersion(opt?.maxMajor)
 
       return {
         userAgent: generators.safari.mac({ safariVersion: full }),

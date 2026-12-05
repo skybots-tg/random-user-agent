@@ -66,7 +66,7 @@ export const opera = (maxMajor?: number, majorDelta: number = 2): [major: number
 }
 
 /** Safari marketing versions (not the WebKit engine build, e.g. 26.1 - not 625.35). */
-export const safari = (maxMajor?: number, majorDelta: number = 2): [major: number, full: string] => {
+export const safari = (maxMajor?: number): [major: number, full: string] => {
   const variants = {
     major: { min: 26, max: 26 }, // 👈 periodically we should update those values
     minor: { min: 0, max: 2 }, // 👈 same here
@@ -75,7 +75,9 @@ export const safari = (maxMajor?: number, majorDelta: number = 2): [major: numbe
 
   if (maxMajor) {
     variants.major.max = Math.max(maxMajor, 0)
-    variants.major.min = Math.max(maxMajor - majorDelta, 0)
+    // Safari skipped versions between 18 and 26, so decreasing the major by `majorDelta` would
+    // invent versions like 24.x / 25.x that never existed.
+    variants.major.min = variants.major.max
   }
 
   const major = fromRange(variants.major.min, variants.major.max)

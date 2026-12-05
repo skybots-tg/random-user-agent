@@ -39,6 +39,13 @@ describe('version', () => {
     }
   })
 
+  test('safariVersionUsesTheExactLatestMajor', () => {
+    // Safari has no 24.x/25.x releases; the major must not be decreased by majorDelta
+    for (let i = 0; i < 300; i++) {
+      expect(safari(26)[0]).toBe(26)
+    }
+  })
+
   test('randomEdgeVersion', async () => {
     for (let i = 0; i < 30; i++) {
       const [major, full] = edge()
