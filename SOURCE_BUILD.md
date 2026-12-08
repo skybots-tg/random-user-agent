@@ -1,7 +1,7 @@
-# Building Random User-Agent (Fixed) 4.4.0
+# Building Random User-Agent (Fixed) 4.4.1
 
 This archive contains the source code for the submitted Firefox extension
-`random-user-agent-fixed@fork`, version `4.4.0`.
+`random-user-agent-fixed@fork`, version `4.4.1`.
 
 ## Requirements
 
@@ -20,7 +20,7 @@ Build output:
 - `dist/firefox/` - unpacked Firefox extension (this is what was submitted)
 - `dist/firefox.zip` - the same files packed as an XPI/ZIP
 
-The submitted `random-user-agent-fixed-4.4.0.xpi` is a byte-for-byte copy of
+The submitted `random-user-agent-fixed-4.4.1.xpi` is a byte-for-byte copy of
 `dist/firefox.zip` produced by the command above.
 
 ## How the Firefox manifest is produced
@@ -29,7 +29,7 @@ The submitted `random-user-agent-fixed-4.4.0.xpi` is a byte-for-byte copy of
 `"version": "0.0.0"`. `vite.config.ts` generates the Firefox manifest at build
 time:
 
-- copies the version from `package.json` (`4.4.0`);
+- copies the version from `package.json` (`4.4.1`);
 - replaces `background.service_worker` with `background.scripts` (Firefox MV3);
 - adds `browser_specific_settings.gecko` with id `random-user-agent-fixed@fork`,
   `strict_min_version` 140.0 and `data_collection_permissions`;
