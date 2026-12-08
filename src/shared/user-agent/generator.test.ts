@@ -172,6 +172,17 @@ describe('generate', () => {
       })
     })
 
+    // desktop Firefox freezes the user-agent parts, any other value reveals the spoofing
+    test.each([
+      ['firefox_linux', /^Mozilla\/5\.0 \(X11; (Ubuntu; )?Linux x86_64; rv:(\d+\.0)\) Gecko\/20100101 Firefox\/\2$/],
+      ['firefox_mac', /^Mozilla\/5\.0 \(Macintosh; Intel Mac OS X 10\.15; rv:(\d+\.0)\) Gecko\/20100101 Firefox\/\1$/],
+      ['firefox_win', /^Mozilla\/5\.0 \(Windows NT 10\.0; Win64; x64; rv:(\d+\.0)\) Gecko\/20100101 Firefox\/\1$/],
+    ] as const)('%s looks like a real browser', (target, re) => {
+      for (let i = 0; i < 300; i++) {
+        expect(generate(target).userAgent).toMatch(re)
+      }
+    })
+
     describe('firefox_android', () => {
       test('auto', () => {
         const result = generate('firefox_android')

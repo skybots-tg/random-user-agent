@@ -24,12 +24,36 @@ enum HeaderOperation {
 // Note: the rule IDs must be unique, and do not change them after the extension is published.
 // The rule IDs are used to remove the existing rules before adding new ones.
 const RuleIDs: {
-  readonly [_ in 'ReplaceUserAgent' | 'ReplaceClientHints' | 'ProvidePayload' | 'ReplaceAccept']: number
+  readonly [
+    _ in
+      | 'ReplaceUserAgent'
+      | 'ReplaceClientHints'
+      | 'ProvidePayload'
+      | 'SkipDisabledPages'
+      | 'MainFrameUserAgent'
+      | 'MainFrameClientHints'
+      | 'MainFramePayload'
+      | 'ReplaceAccept'
+      | 'MainFrameAccept'
+  ]: number
 } = {
   ReplaceUserAgent: 1,
   ReplaceClientHints: 2,
   ProvidePayload: 3,
-  ReplaceAccept: 4,
+  SkipDisabledPages: 4,
+  MainFrameUserAgent: 5,
+  MainFrameClientHints: 6,
+  MainFramePayload: 7,
+  ReplaceAccept: 8,
+  MainFrameAccept: 9,
+}
+
+// the rule IDs of the main frame copies (see below why they are needed)
+const mainFrameCopyIDs: Readonly<Record<number, number>> = {
+  [RuleIDs.ReplaceUserAgent]: RuleIDs.MainFrameUserAgent,
+  [RuleIDs.ReplaceClientHints]: RuleIDs.MainFrameClientHints,
+  [RuleIDs.ProvidePayload]: RuleIDs.MainFramePayload,
+  [RuleIDs.ReplaceAccept]: RuleIDs.MainFrameAccept,
 }
 
 enum HeaderNames {
@@ -165,6 +189,9 @@ export async function setRequestHeaders(
     resourceTypes: Object.values(chrome?.declarativeNetRequest?.ResourceType || {}),
   }
 
+  // the condition of the pages (with all their frames and sub-requests) where the extension must do nothing
+  let disabledPages: chrome.declarativeNetRequest.RuleCondition | undefined
+
   if (filter?.applyToDomains && filter.applyToDomains.length > 0) {
     // initiatorDomains: The rule only matches network requests originating from this list of domains. If the list
     //                   is omitted, the rule is applied to requests from all domains. An empty list is not allowed.
@@ -180,6 +207,12 @@ export async function setRequestHeaders(
 
     if (list.length) {
       condition.initiatorDomains = condition.requestDomains = list
+
+      // the pages of other sites are left untouched entirely, even if they load something from the listed domains
+      disabledPages = {
+        excludedRequestDomains: list,
+        resourceTypes: ['main_frame'] as Array<chrome.declarativeNetRequest.ResourceType>,
+      }
     }
   }
 
@@ -195,6 +228,15 @@ export async function setRequestHeaders(
 
     if (list.length) {
       condition.excludedInitiatorDomains = condition.excludedRequestDomains = list
+
+      // the domain checks above match the request initiator, which is the frame origin and not the page in the tab.
+      // so the third-party frames on the excluded sites (e.g. Google's anti-bot "sodar" frame from the
+      // adtrafficquality.google on google.com) were still spoofed, revealing two different user-agents to the same
+      // site. this rule disables the extension for the whole frame tree of the excluded pages
+      disabledPages = {
+        requestDomains: list,
+        resourceTypes: ['main_frame', 'sub_frame'] as Array<chrome.declarativeNetRequest.ResourceType>,
+      }
     }
   }
 
@@ -356,8 +398,41 @@ export async function setRequestHeaders(
           },
         ],
       },
-      condition,
+      // the payload is read from the navigation timing only, so there is no need to add it to the other responses
+      // (and to overwrite the original server-timing header of the API responses, for example)
+      condition: {
+        ...condition,
+        resourceTypes: ['main_frame', 'sub_frame'] as Array<chrome.declarativeNetRequest.ResourceType>,
+      },
     })
+  }
+
+  if (disabledPages) {
+    // the top-level navigations depend on the destination only (the initiator is the previous page, e.g. a search
+    // results page for a click on the result)
+    const mainFrames: chrome.declarativeNetRequest.RuleCondition = {
+      resourceTypes: ['main_frame'] as Array<chrome.declarativeNetRequest.ResourceType>,
+      excludedRequestDomains: condition.excludedRequestDomains,
+    }
+
+    if (condition.requestDomains) {
+      mainFrames.requestDomains = condition.requestDomains
+    }
+
+    rules.push(
+      {
+        id: RuleIDs.SkipDisabledPages,
+        // must be higher than the priority of the rules above (1 by default) to take precedence over them
+        priority: 2,
+        action: { type: RuleActionType.ALLOW_ALL_REQUESTS },
+        condition: disabledPages,
+      },
+      // FireFox applies the "allowAllRequests" rule of the current page to the next navigation in the same tab too,
+      // so the main frame requests get their own copies of the rules with the priority above it
+      ...rules
+        .filter((rule) => rule.id in mainFrameCopyIDs)
+        .map((rule) => ({ ...rule, id: mainFrameCopyIDs[rule.id], priority: 3, condition: mainFrames }))
+    )
   }
 
   await chrome.declarativeNetRequest.updateDynamicRules({

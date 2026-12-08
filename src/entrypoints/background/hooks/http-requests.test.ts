@@ -53,7 +53,7 @@ describe('setRequestHeaders', () => {
   test('Firefox spoof sends Firefox Accept/Accept-Language and removes all client hints', async () => {
     const rules = await setRequestHeaders(firefoxState)
     const uaHeaders = headerValues(rules, 1)
-    const acceptHeaders = headerValues(rules, 4)
+    const acceptHeaders = headerValues(rules, 8)
     const clientHints = headerValues(rules, 2)
 
     expect(uaHeaders['User-Agent'].value).toBe(firefoxState.userAgent)
@@ -71,7 +71,7 @@ describe('setRequestHeaders', () => {
   test('Chrome spoof sends Chrome Accept/Accept-Language and sets client hints', async () => {
     const rules = await setRequestHeaders(chromeState)
     const uaHeaders = headerValues(rules, 1)
-    const acceptHeaders = headerValues(rules, 4)
+    const acceptHeaders = headerValues(rules, 8)
     const clientHints = headerValues(rules, 2)
 
     expect(uaHeaders['Accept-Language'].value).toBe('en-US,en;q=0.9')
@@ -83,11 +83,37 @@ describe('setRequestHeaders', () => {
   test('Safari spoof sends Safari Accept/Accept-Language and removes all client hints', async () => {
     const rules = await setRequestHeaders(safariState)
     const uaHeaders = headerValues(rules, 1)
-    const acceptHeaders = headerValues(rules, 4)
+    const acceptHeaders = headerValues(rules, 8)
     const clientHints = headerValues(rules, 2)
 
     expect(uaHeaders['Accept-Language'].value).toBe('en-US')
     expect(acceptHeaders['Accept'].value).toBe('text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8')
     expect(clientHints['Sec-CH-UA-Platform'].operation).toBe('remove')
+  })
+
+  test('excluded sites are left untouched, and the next navigation is still spoofed', async () => {
+    const rules = await setRequestHeaders(firefoxState, { exceptDomains: ['github.com'] }, true)
+
+    // the whole frame tree of the excluded site is skipped
+    const skip = rules.find((r) => r.id === 4)
+    expect(skip?.action.type).toBe('allowAllRequests')
+    expect(skip?.priority).toBe(2)
+    expect(skip?.condition.requestDomains).toEqual(['github.com'])
+
+    // every spoofing rule has a main frame copy above the "allowAllRequests" one (including the Accept header)
+    for (const [original, copy] of [
+      [1, 5],
+      [2, 6],
+      [3, 7],
+      [8, 9],
+    ]) {
+      const source = rules.find((r) => r.id === original)
+      const main = rules.find((r) => r.id === copy)
+
+      expect(main?.priority).toBe(3)
+      expect(main?.action).toEqual(source?.action)
+      expect(main?.condition.resourceTypes).toEqual(['main_frame'])
+      expect(main?.condition.excludedRequestDomains).toContain('github.com')
+    }
   })
 })

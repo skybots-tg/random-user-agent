@@ -146,13 +146,16 @@ const copyAndModifyManifestPlugin: PluginOption = {
         join(distFireFoxDir, 'manifest.json'),
         JSON.stringify({
           ...content,
+          // the fork is installed side by side with the original extension, so it has its own name and ID
+          name: 'Random User-Agent (Fixed)',
           // override background.service_worker with background.scripts
           background: { scripts: [content.background.service_worker], type: content.background.type },
           browser_specific_settings: {
             // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/declarativeNetRequest/updateDynamicRules
             gecko: {
-              strict_min_version: '140.0',
+              strict_min_version: '140.0', // the minimal version with data_collection_permissions support
               id: 'random-user-agent-fixed@fork',
+              // the extension does not collect any user data (required for the new add-ons on AMO)
               data_collection_permissions: { required: ['none'] },
             },
             gecko_android: { strict_min_version: '142.0' },

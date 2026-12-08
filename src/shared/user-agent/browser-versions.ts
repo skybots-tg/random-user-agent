@@ -8,7 +8,7 @@ const fromRange = (min: number, max: number): number => {
 /** @link https://chromereleases.googleblog.com/search/label/Desktop%20Update */
 export const chrome = (maxMajor?: number, majorDelta: number = 2): [major: number, full: string] => {
   const variants = {
-    major: { min: 136, max: 138 }, // 👈 periodically we should update those values
+    major: { min: 153, max: 155 }, // 👈 periodically we should update those values
     patch: { min: 6834, max: 7204 }, // 👈 same here
     build: { min: 85, max: 101 }, // 👈 and here
   }
@@ -29,7 +29,7 @@ export const chrome = (maxMajor?: number, majorDelta: number = 2): [major: numbe
 /** @link https://www.mozilla.org/en-US/firefox/releases/ */
 export const firefox = (maxMajor?: number, majorDelta: number = 2): [major: number, full: string] => {
   const variants = {
-    major: { min: 138, max: 140 }, // 👈 periodically we should update those values
+    major: { min: 155, max: 157 }, // 👈 periodically we should update those values
   }
 
   if (maxMajor) {
@@ -39,8 +39,7 @@ export const firefox = (maxMajor?: number, majorDelta: number = 2): [major: numb
 
   const major = fromRange(variants.major.min, variants.major.max)
 
-  // ESR builds have their own version line (e.g. 140.x), so the "latest stable" major must never be
-  // advertised as an ESR build - that combination does not exist in the wild.
+  // ESR builds report the plain version too (e.g. "128.0", not "128.0esr"), so the suffix would reveal the spoofing
   return [major, `${major}.0`]
 }
 
@@ -91,7 +90,7 @@ export const safari = (maxMajor?: number): [major: number, full: string] => {
 /** @link https://docs.microsoft.com/en-us/deployedge/microsoft-edge-relnote-stable-channel */
 export const edge = (maxMajor?: number, majorDelta: number = 2): [major: number, full: string] => {
   const variants = {
-    major: { min: 136, max: 138 }, // 👈 periodically we should update those values
+    major: { min: 152, max: 154 }, // 👈 periodically we should update those values
     patch: { min: 2903, max: 3351 }, // 👈 same here
     build: { min: 99, max: 112 }, // 👈 and here
   }
